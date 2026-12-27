@@ -12,9 +12,8 @@ import struct
 import time
 import zipfile
 
-from . import sdcard
+from . import printer, sdcard
 from .printer import STATES, PrinterError, Status, _bits, _read_packet, _remaining_length, _str, address, credentials, fetch_report
-from .sdcard import tls_context as _tls
 
 
 class _Mqtt:
@@ -22,7 +21,7 @@ class _Mqtt:
 
     def __init__(self, ip, serial, code, timeout=12.0):
         self.serial, self.timeout = serial, timeout
-        self.sock = _tls().wrap_socket(socket.create_connection((ip, 8883), timeout=timeout), server_hostname=serial)
+        self.sock = printer.secure(socket.create_connection((ip, printer.MQTT_PORT), timeout=timeout), serial, timeout)
         self.sock.settimeout(timeout)
         cid = f"ubmcp-{int(time.time() * 1000)}"
         var = _str("MQTT") + bytes([4, 0xC2]) + struct.pack("!H", 60)

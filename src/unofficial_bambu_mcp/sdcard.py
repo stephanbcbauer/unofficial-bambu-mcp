@@ -6,7 +6,6 @@ import ftplib
 import hashlib
 import os
 import re
-import ssl
 import time
 from contextlib import contextmanager
 
@@ -20,11 +19,12 @@ _LIST = re.compile(r"^([-d])\S+\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\w{3})\s+(\d+)\s+(\
 
 class _FTPS(ftplib.FTP_TLS):
     """Implicit FTPS; data connections reuse the control connection's TLS session, as the printer requires."""
+    serial = None                                     # the printer that must be at the other end
 
     def connect(self, host="", port=990, timeout=15, source_address=None):
         self.host, self.port, self.timeout = host, port, timeout
         raw = ftplib.socket.create_connection((host, port), timeout)
-        self.sock = self.context.wrap_socket(raw, server_hostname=host)
+        self.sock = printer.secure(raw, self.serial, timeout, hostname=host, ctx=self.context)
         self.af = self.sock.family
         self.file = self.sock.makefile("r", encoding=self.encoding)
         self.welcome = self.getresp()
@@ -43,18 +43,12 @@ class _FTPS(ftplib.FTP_TLS):
         return self.voidresp()
 
 
-def tls_context():
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE                   # the printer uses a self-signed certificate
-    return ctx
-
-
 @contextmanager
 def session(serial=None):
     """A logged-in connection to the printer's SD card."""
     s, code = printer.credentials(serial)
-    f = _FTPS(context=tls_context())
+    f = _FTPS(context=printer.tls_context())
+    f.serial = s
     try:
         f.connect(printer.address(s))
         f.login("bblp", code)

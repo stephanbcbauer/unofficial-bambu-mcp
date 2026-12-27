@@ -2,7 +2,6 @@
 packet with the LAN access code; each frame comes after a 16-byte header with its size). It works with the printer
 in cloud mode and only reads. X1 and H2 printers stream over RTSP instead, which is not supported here."""
 import socket
-import ssl
 import struct
 
 from . import printer
@@ -37,9 +36,6 @@ def snapshot(serial=None, timeout=10.0):
     """JPEG bytes of what the camera sees now."""
     s, code = printer.credentials(serial)
     ip = printer.address(s)
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE                   # self-signed certificate
     try:
         raw = socket.create_connection((ip, 6000), timeout=timeout)
     except ConnectionRefusedError as e:
@@ -47,7 +43,7 @@ def snapshot(serial=None, timeout=10.0):
                                    "RTSP, which is not supported yet") from e
     except OSError as e:
         raise printer.PrinterError(f"cannot reach the printer's camera: {e}") from e
-    with raw, ctx.wrap_socket(raw, server_hostname=ip) as sock:
+    with printer.secure(raw, s, timeout, hostname=ip) as sock:
         sock.settimeout(timeout)
         sock.sendall(login_packet(code))
         try:

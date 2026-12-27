@@ -16,6 +16,11 @@ Here is everything it touches.
   refused, so an assistant cannot use them even if it answers with the code by itself. Reading still works.
 - **The LAN access code** is read from Bambu Studio's `BambuStudio.conf` (or `BAMBU_PRINTER_ACCESS_CODE`) at the
   moment of the connection. It is never returned to the assistant, logged or written anywhere.
+- **The printer's certificate** is checked before the access code is sent. The first connection keeps its fingerprint in
+  `~/.config/unofficial-bambu-mcp/certificates.json`; later ones must show the same certificate, or a new one that
+  Bambu Lab signed for that serial number (checked with the root certificates of Bambu Studio). Otherwise the
+  connection is closed and the answer says so. After a change you know about, e.g. a new mainboard, delete that file.
+  The very first connection trusts the device that answers.
 - **The only cache** is `~/.config/unofficial-bambu-mcp/printers.json`: serial number → IP address, so the printer
   is found faster next time. (The Bambu Lab login, if you make one, is kept apart: see below.)
 

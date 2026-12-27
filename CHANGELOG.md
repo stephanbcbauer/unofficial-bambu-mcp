@@ -17,6 +17,8 @@ Fixed
   filament of the same material, else from Bambu's base of every filament, else follow the printer ('nil').
 
 Security
+- The printer's certificate is remembered and checked before the LAN access code is sent (status, camera, SD card, LAN
+  commands), so another device on the network cannot pose as the printer and get the code.
 - `post_process` (scripts Bambu Studio can run after slicing) can no longer be set by a tool, and `open_project` leaves
   out the ones in a file, with a warning that shows them.
 

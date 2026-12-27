@@ -3,8 +3,10 @@
 Only status is read: progress, temperatures, AMS trays, errors. No print or motion command is sent.
 Credentials: serial number and LAN access code as Bambu Studio stores them (BambuStudio.conf), or the
 environment variables BAMBU_PRINTER_SERIAL, BAMBU_PRINTER_ACCESS_CODE, BAMBU_PRINTER_IP.
-They are read when needed and never written anywhere by this module; only serial -> IP is cached.
+They are read when needed and never written anywhere by this module; only serial -> IP is cached, and the
+fingerprint of the printer's certificate, checked before the access code is sent (secure()).
 """
+import hashlib
 import json
 import os
 import re
@@ -18,6 +20,8 @@ import time
 from . import presets, studio
 
 CACHE = os.path.expanduser("~/.config/unofficial-bambu-mcp/printers.json")
+CERTS = os.path.expanduser("~/.config/unofficial-bambu-mcp/certificates.json")
+MQTT_PORT = 8883
 STATES = {"IDLE": "idle", "RUNNING": "printing", "PAUSE": "paused", "FINISH": "finished", "FAILED": "failed",
           "PREPARE": "preparing", "SLICING": "slicing"}
 
@@ -60,6 +64,13 @@ def _remember(serial, ip):
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     with open(CACHE, "w", encoding="utf-8") as f:
         json.dump(c, f, indent=1)
+
+
+def _forget_ip(serial):
+    c = _cache()
+    if c.pop(serial, None):
+        with open(CACHE, "w", encoding="utf-8") as f:
+            json.dump(c, f, indent=1)
 
 
 def _own_ips():
@@ -183,6 +194,83 @@ def _port_open(ip, port=8883):
         s.close()
 
 
+# ---------------------------------------------------------------- is it really the printer?
+def tls_context():
+    """TLS without the usual checks, which a printer's certificate cannot pass: secure() does the checking."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def _known_certificates():
+    try:
+        with open(CERTS, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:              # not taken for "no printer known yet": that would trust anyone
+        raise PrinterError(f"cannot read the known printer certificates in {CERTS}: {e}") from e
+
+
+def _know_certificate(serial, fingerprint):
+    known = {**_known_certificates(), serial: fingerprint}
+    os.makedirs(os.path.dirname(CERTS), exist_ok=True)
+    tmp = f"{CERTS}.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(known, f, indent=1)
+    os.replace(tmp, CERTS)
+
+
+def _fingerprint(sock):
+    return hashlib.sha256(sock.getpeercert(binary_form=True) or b"").hexdigest()
+
+
+def _signed_fingerprint(ip, serial, timeout):
+    """Fingerprint of the certificate on the MQTT port if Bambu Lab signed it for this serial number (checked with
+    the roots Bambu Studio ships), else None. Only that port is known to send the whole chain."""
+    res = studio.resources_dir()
+    roots = os.path.join(res, "cert", "printer.cer") if res else ""
+    if not os.path.isfile(roots):
+        return None
+    try:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False                  # the name is the serial number: compared below
+        ctx.load_verify_locations(roots)
+        with socket.create_connection((ip, MQTT_PORT), timeout=timeout) as raw, \
+                ctx.wrap_socket(raw, server_hostname=serial) as sock:
+            cert = sock.getpeercert()
+            names = {v for rdn in cert.get("subject", ()) for k, v in rdn if k == "commonName"}
+            names |= {v for _, v in cert.get("subjectAltName", ())}
+            return _fingerprint(sock) if serial in names else None
+    except (OSError, ValueError):                   # ssl.SSLError is an OSError
+        return None
+
+
+def secure(raw, serial, timeout, hostname=None, ctx=None):
+    """TLS over the connected socket `raw`, once it is sure that the printer `serial` is at the other end. To be used
+    for every connection, before the access code is sent. Its certificate must be the one known for that printer. A
+    new one is taken when Bambu Lab signed it for that serial number, or when no certificate is known yet."""
+    sock = None
+    try:
+        ip = raw.getpeername()[0]
+        sock = (ctx or tls_context()).wrap_socket(raw, server_hostname=hostname or serial)
+        seen, known = _fingerprint(sock), _known_certificates().get(serial)
+        if seen != known:
+            if known and seen != _signed_fingerprint(ip, serial, timeout):
+                _forget_ip(serial)                  # another device may have got the printer's old address
+                raise PrinterError(
+                    f"the device at {ip} does not show the certificate known for this printer, so the access code was not "
+                    "sent. It may be another device on the network. Try once more: the printer is searched again. If "
+                    f"it stays like this and the user knows why (e.g. a new mainboard), the user can delete {CERTS}; "
+                    "the next connection then learns the new certificate. Do not delete it for them")
+            _know_certificate(serial, seen)
+        return sock
+    except BaseException:
+        (sock or raw).close()
+        raise
+
+
 # ---------------------------------------------------------------- minimal MQTT 3.1.1 client (read-only use)
 def _remaining_length(n):
     out = bytearray()
@@ -255,11 +343,7 @@ def merge(msgs):
 def fetch_report(ip, serial, code, timeout=12.0):
     """Ask the printer for its full status once ('pushall'), wait for the first change sent after it, and return
     the merged JSON report ('_received' = when, epoch seconds)."""
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE              # the printer uses a self-signed certificate
-    raw = socket.create_connection((ip, 8883), timeout=timeout)
-    sock = ctx.wrap_socket(raw, server_hostname=serial)
+    sock = secure(socket.create_connection((ip, MQTT_PORT), timeout=timeout), serial, timeout)
     sock.settimeout(timeout)
     try:
         cid = f"ubmcp-{int(time.time())}"

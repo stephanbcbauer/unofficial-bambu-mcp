@@ -1780,3 +1780,45 @@ def test_post_process_of_a_file_is_left_out(tmp_path, monkeypatch, marked):
         with zipfile.ZipFile(s.save_project(str(tmp_path / "again.3mf"))["saved"]) as z:
             assert not any(b".sh" in z.read(n) for n in z.namelist())
             assert json.loads(z.read("Metadata/project_settings.config"))["post_process"] == []
+
+
+def _tools_in_mode(mode):
+    """(exit code, tool names, error output) of a server started with UBMCP_MODE=mode."""
+    import subprocess
+    import sys
+    code = ("import asyncio\nfrom unofficial_bambu_mcp import server\n"
+            "print(*(t.name for t in asyncio.run(server.mcp.list_tools())))")
+    env = {k: v for k, v in os.environ.items() if k != "UBMCP_MODE"}
+    if mode is not None:
+        env["UBMCP_MODE"] = mode
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    return r.returncode, set(r.stdout.split()), r.stderr
+
+
+def test_prepare_only_mode_offers_no_printer_actions():
+    acts = {"skip_objects", "ams_load", "ams_unload", "delete_printer_files"}
+    _, full, _ = _tools_in_mode(None)
+    assert acts <= full and _tools_in_mode("full")[1] == full
+    code, prepare, _ = _tools_in_mode("Prepare")
+    assert code == 0 and full - prepare == acts and not prepare - full
+    code, tools, err = _tools_in_mode("prepair")                    # a typo must not leave them on
+    assert code != 0 and not tools and "UBMCP_MODE" in err
+
+
+@needs_bambu
+def test_prepare_only_mode_refuses_lan(tmp_path, monkeypatch):
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from unofficial_bambu_mcp import printer
+    from unofficial_bambu_mcp import server as s
+    monkeypatch.setenv("UBMCP_DIR", str(tmp_path))
+    monkeypatch.setattr(s, "PREPARE_ONLY", True)
+
+    def no_printer(*a, **k):
+        raise AssertionError("the printer was contacted")
+    monkeypatch.setattr(printer, "status", no_printer)
+    s.new_project("p", "P2S")
+    s.add_shape("box")
+    for confirm in ("", "print plate 1"):
+        with pytest.raises(ToolError, match="UBMCP_MODE=prepare"):
+            s.send_to_printer(via="lan", confirm=confirm)

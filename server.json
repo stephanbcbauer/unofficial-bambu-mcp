@@ -29,6 +29,11 @@
           "isRequired": false
         },
         {
+          "name": "UBMCP_MODE",
+          "description": "prepare: only prepare prints, without the tools that act on the printer (default full)",
+          "isRequired": false
+        },
+        {
           "name": "BAMBU_STUDIO_EXE",
           "description": "Path of the Bambu Studio executable, if it is not found automatically",
           "isRequired": false

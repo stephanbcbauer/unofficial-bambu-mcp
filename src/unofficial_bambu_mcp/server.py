@@ -40,6 +40,18 @@ from . import (
 )
 from .project import TOWER_BOX, LayerGcode, Obj, Part, Plate, Project, next_free_path
 
+
+def _prepare_only():
+    """UBMCP_MODE=prepare: no tool that prints, skips, deletes or moves filament on the printer. A value that is not
+    known stops the server, so a typo cannot leave those tools on."""
+    mode = os.environ.get("UBMCP_MODE", "").strip().lower()
+    if mode not in ("", "full", "prepare"):
+        raise ValueError(f"UBMCP_MODE must be full or prepare, not '{mode}'")
+    return mode == "prepare"
+
+
+PREPARE_ONLY = _prepare_only()
+
 INSTRUCTIONS = """Work on Bambu Studio projects (.3mf) for Bambu Lab printers. Typical flow:
 new_project or open_project -> import_model / add_shape -> move/arrange -> set_filament / set_setting ->
 preview_plate (look at it) -> save_project -> slice_project -> preview_layer -> send_to_printer.
@@ -49,6 +61,10 @@ Files are never overwritten: saving picks a new name if the file exists. Opened 
 Always look at preview_plate after changing the layout, and report slicing warnings to the user.
 send_to_printer opens an official Bambu app where the user presses Print/Send. Only with via='lan' (printers in
 Developer Mode) does it start the print itself, after the user confirmed with the code it gives."""
+if PREPARE_ONLY:
+    INSTRUCTIONS += """
+Prepare-only mode (UBMCP_MODE=prepare): via='lan' and the tools that skip objects, move AMS filament or delete files on
+the printer are off. The user does those in Bambu Studio, Bambu Handy or on the printer."""
 
 try:
     __version__ = _pkg_version("unofficial-bambu-mcp")
@@ -58,9 +74,10 @@ except PackageNotFoundError:                     # running from a source tree th
 mcp = MCPServer("unofficial-bambu-mcp", instructions=INSTRUCTIONS, version=__version__)
 
 
-def tool():
+def tool(acts_on_printer=False):
     """mcp.tool() that lets the model read why a call failed. The SDK shows the text of a ToolError only, and
-    our errors say what to do next (wrong slot, printer refused, preset not found...)."""
+    our errors say what to do next (wrong slot, printer refused, preset not found...).
+    acts_on_printer: it changes something on the printer, so it is not offered in prepare-only mode."""
     def deco(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
@@ -69,7 +86,7 @@ def tool():
                 return fn(*args, **kwargs)
             except (ValueError, LookupError, OSError, RuntimeError, SyntaxError, zipfile.BadZipFile) as e:
                 raise ToolError(str(e) or type(e).__name__) from e
-        return mcp.tool()(wrapper)
+        return wrapper if acts_on_printer and PREPARE_ONLY else mcp.tool()(wrapper)
     return deco
 
 
@@ -155,6 +172,7 @@ def _with_note(d):
 def bambu_status() -> dict:
     """Where Bambu Studio is installed, its version, whether it is running, and the current project."""
     return {
+        "mode": "prepare" if PREPARE_ONLY else "full",
         "bambu_studio": studio.executable(), "version": studio.version(), "running": studio.is_running(),
         "data_dir": studio.data_dir(), "profile_roots": studio.profile_roots(),
         "user_presets": studio.user_dir(), "output_dir": out_dir(), "bambu_connect": studio.bambu_connect(),
@@ -1615,6 +1633,9 @@ def send_to_printer(plate: int = 1, via: str = "auto", ams_slots: list[int] | No
         raise ValueError(f"plate {plate} is empty")
     if via not in ("auto", "lan", "bambu_connect", "bambu_studio", "file"):
         raise ValueError("via must be auto, lan, bambu_connect, bambu_studio or file")
+    if via == "lan" and PREPARE_ONLY:
+        raise ValueError("via='lan' is off: this server only prepares prints (UBMCP_MODE=prepare). Use via='auto', where "
+                         "the user presses Print in the Bambu app")
     used = sorted({f for o in pl.objects for f in o.filaments()})
     mapping = None
     if via == "lan":            # check the printer and the AMS before the slow export: what is missing fails fast
@@ -1692,7 +1713,7 @@ def send_to_printer(plate: int = 1, via: str = "auto", ams_slots: list[int] | No
     return res
 
 
-@tool()
+@tool(acts_on_printer=True)
 def skip_objects(ids: list[int], confirm: str = "") -> dict:
     """Stop printing some objects of the print running now, e.g. a part that came off the plate. It CANNOT be undone.
     ids: the objects' ids as the printer knows them (identify_id; Bambu Handy's skip list, or printer_status
@@ -1745,7 +1766,7 @@ def _ams_step(slot, confirm, code, label):
     return res
 
 
-@tool()
+@tool(acts_on_printer=True)
 def ams_load(slot: int, confirm: str = "") -> dict:
     """Load the filament of an AMS slot into the nozzle, like Load in Bambu Studio's Device tab: the nozzle heats,
     the filament loaded now (if any) goes back to its slot, the new one comes in and is purged. slot: as in
@@ -1759,7 +1780,7 @@ def ams_load(slot: int, confirm: str = "") -> dict:
     return _ams_step(slot, confirm, f"load {slot}", f"load AMS slot {slot}")
 
 
-@tool()
+@tool(acts_on_printer=True)
 def ams_unload(confirm: str = "") -> dict:
     """Unload the filament in the nozzle back to its AMS slot, like Unload in Bambu Studio's Device tab (the nozzle
     heats). Only when the printer is not printing. First call without confirm: nothing is sent, the answer gives
@@ -1873,7 +1894,7 @@ def download_printer_file(name: str = "latest", kind: str = "timelapse") -> list
     return [res]
 
 
-@tool()
+@tool(acts_on_printer=True)
 def delete_printer_files(kind: str, names: list[str] | None = None, older_than_days: int = 0,
                          confirm: str = "") -> dict:
     """Free space on the printer's SD card: delete timelapse videos (with their thumbnails), files of past prints

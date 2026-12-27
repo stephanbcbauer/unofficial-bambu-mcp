@@ -12,6 +12,8 @@ Here is everything it touches.
   LAN-only + Developer Mode, `send_to_printer(via='lan')` starts a print, `skip_objects` skips objects and
   `ams_load` / `ams_unload` move filament. Each first answers what it would do and a code tied to exactly that; it
   acts only when called again with the code. A printer in cloud mode refuses the Developer Mode commands.
+- **Off in prepare-only mode.** With `UBMCP_MODE=prepare` those tools are not offered at all and `via='lan'` is
+  refused, so an assistant cannot use them even if it answers with the code by itself. Reading still works.
 - **The LAN access code** is read from Bambu Studio's `BambuStudio.conf` (or `BAMBU_PRINTER_ACCESS_CODE`) at the
   moment of the connection. It is never returned to the assistant, logged or written anywhere.
 - **The only cache** is `~/.config/unofficial-bambu-mcp/printers.json`: serial number → IP address, so the printer

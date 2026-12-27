@@ -152,6 +152,7 @@ Then ask: *"What version of Bambu Studio do I have, and which printers can you u
 |---|---|---|
 | `UBMCP_DIR` | `~/Documents/unofficial-bambu-mcp` | Where projects, sliced files and print files are saved |
 | `UBMCP_DEFAULT_PRINTER` | `P1S` | Printer of a new project when none is named: a short name (`P2S`, `A1M`...) or a machine preset name |
+| `UBMCP_MODE` | `full` | `prepare`: only prepare prints. The tools that skip objects, move AMS filament or delete files on the printer are not offered, and `send_to_printer(via='lan')` is refused |
 | `BAMBU_STUDIO_EXE` | auto-detected | Path of the Bambu Studio executable |
 | `BAMBU_STUDIO_DATA` | auto-detected | Bambu Studio data folder (with `system/` and `user/`) |
 | `BAMBU_STUDIO_RESOURCES` | auto-detected | Bambu Studio resources folder (with `profiles/`), for unusual Linux installs |

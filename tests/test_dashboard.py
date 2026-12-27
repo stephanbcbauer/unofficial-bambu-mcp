@@ -9,9 +9,10 @@ import threading
 import numpy as np
 import pytest
 
-from unofficial_bambu_mcp import geometry, presets, printer, slicer, studio
+from unofficial_bambu_mcp import geometry, measure, presets, printer, slicer, studio
 from unofficial_bambu_mcp import server as s
 from unofficial_bambu_mcp.dashboard import app as dash
+from unofficial_bambu_mcp.project import Obj, Part
 
 pytestmark = pytest.mark.skipif(not studio.profile_roots(), reason="Bambu Studio profiles not installed")
 
@@ -147,3 +148,36 @@ def test_checks_name_the_problem_in_german(web):
 def test_new_filament_slot_without_a_name(web):
     st, d = web("POST", "/api/filament", {"slot": 2})
     assert st == 200 and d["filaments"][1]["preset"] == "Bambu PLA Basic @BBL P2S"
+
+
+def _checked(web, *parts):
+    s.S.project.plates[0].objects = [Obj("Logo", [Part(n, v, t, f) for n, (v, t), f in parts], at=(100, 100))]
+    return [c["text"] for c in web("GET", "/api/checks")[1] if "schmaler" in c["text"]]
+
+
+def test_an_inlay_is_not_a_thin_wall(web):
+    """A colored inlay in its pocket, with the hairline slit between the two that rounding leaves in real files."""
+    def disc(r, z):
+        return geometry.m3.Manifold.cylinder(z, r, r, 90)
+
+    def mesh(m):
+        g = m.to_mesh()
+        return np.array(g.vert_properties[:, :3], float), np.array(g.tri_verts)
+    plate = mesh(disc(12, 3.56) - disc(8, 0.44))
+    v, t = mesh(disc(8, 0.44))
+    v[:, :2] = np.round(v[:, :2] * 0.9998, 3)
+    assert _checked(web, ("platte", plate, 1), ("orange", (v, t), 2)) == []
+    # a stroke that is really too thin is still found, and named
+    found = _checked(web, ("platte", geometry.box(30, 30, 3), 1), ("strich", geometry.box(20, 0.2, 0.44), 2))
+    assert len(found) == 1 and "strich" in found[0] and "0,20 mm" in found[0]
+
+
+def test_touching_parts_leave_no_slivers_in_the_thin_wall_scan():
+    """A pocket and an inlay rounded differently: slits of a few µm along the edge, open and closed in turn."""
+    m3 = geometry.m3
+    a = np.linspace(0, 2 * np.pi, 361)[:-1]
+    ring = np.c_[np.cos(a), np.sin(a)] * 8
+    inner = m3.CrossSection([ring * (1 - 0.001 * ((np.arange(360) // 3) % 2))[:, None]]).extrude(0.44)
+    outer = m3.Manifold.cylinder(3.56, 12, 12, 90) - m3.CrossSection([ring]).extrude(0.44)
+    assert measure.thin_spots(measure.section([outer, inner], 0.2), 0.42)
+    assert measure.scan_thin([outer, inner], 0, 3.56, 0.42, 0, 0) == (None, [])

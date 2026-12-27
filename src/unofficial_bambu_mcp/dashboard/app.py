@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
-from .. import geometry, presets, preview, printer, slicer
+from .. import geometry, measure, presets, preview, printer, slicer
 from .. import server as s
 
 WEB = os.path.join(os.path.dirname(__file__), "web")
@@ -191,6 +191,26 @@ class App:
     def filament(self, slot, preset, color):
         return s.set_filament(int(slot), preset or "", color or "")
 
+    @staticmethod
+    def _thin(pr, o):
+        """Walls thinner than a line, for each filament by itself: the slicer prints each color on its own."""
+        w = s._line_width(pr)
+        lo, hi = o.bbox()
+        good = s._solids(pr, o, "")[0]
+        out = []
+        slots = sorted({p.filament for _, _, p in good})
+        for slot in slots:
+            names = [n for n, _, p in good if p.filament == slot]
+            thin, spots = measure.scan_thin([measure.light(m) for _, m, p in good if p.filament == slot],
+                                            float(lo[2]), float(hi[2]), w, 0.0, 0.0)
+            if spots:
+                what = f"Farbteil „{', '.join(names)}“ (Filament {slot}): " if len(slots) > 1 else ""
+                where = "1 Stelle ist" if len(spots) == 1 else f"{len(spots)} Stellen sind"
+                text = (f"{what}{where} schmaler als eine Druckbahn ({w:.2f} mm), die schmalste hat etwa {thin:.2f} mm. "
+                        "Das kann im Druck fehlen oder brechen. In der Schichtansicht siehst du, was gedruckt wird.")
+                out.append({"level": "risk", "object": o.name, "text": re.sub(r"(\d)\.(\d)", r"\1,\2", text)})
+        return out
+
     def checks(self):
         """The steps of check_model, for every object as it lies on its plate: closed solid, size, thin walls, risks."""
         pr = s.P()
@@ -204,10 +224,7 @@ class App:
                     break
             if pr.out_of_bed(o):
                 out.append({"level": "problem", "object": o.name, "text": f"Ragt auf Platte {i + 1} aus dem druckbaren Bereich."})
-            thin = s._measure(pr, o, -1, "", s._line_width(pr)).get("thin_walls")
-            if isinstance(thin, dict):
-                out.append({"level": "risk", "object": o.name, "text": f"Wände von etwa {thin['thinnest_about_mm']} mm sind dünner "
-                            f"als eine Druckbahn ({thin['thinner_than_mm']} mm) und können fehlen oder brechen."})
+            out += self._thin(pr, o)
         for plate in s._print_risks(pr):
             for r in plate["risks"]:
                 if isinstance(r, dict):

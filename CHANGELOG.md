@@ -3,6 +3,8 @@
 ## Unreleased
 
 Fixed
+- The thin wall check (`check_model`, `measure_object`) no longer reports walls of about 0.05 mm around colored inlays:
+  they were hairline slits from rounding between parts that touch.
 - `search_presets` for every filament of a printer no longer fails on Bambu Studio presets whose parent is missing
   (`Bambu Support For PA PET`...): they are left out.
 - `set_filament` with a new slot and no preset adds the Bambu PLA Basic of the project's printer, instead of failing.

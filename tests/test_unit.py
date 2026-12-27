@@ -1725,3 +1725,58 @@ def test_default_printer(tmp_path, monkeypatch):
     monkeypatch.setenv("UBMCP_DEFAULT_PRINTER", "P9Z")
     with pytest.raises(ToolError, match="UBMCP_DEFAULT_PRINTER.*P9Z.*P2S"):
         s.new_project("d")
+
+
+@needs_bambu
+def test_post_process_cannot_be_set(studio_user):
+    import json
+
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from unofficial_bambu_mcp import server as s
+    s.new_project("p", "P2S")
+    s.add_shape("box")
+    for call in (lambda: s.set_setting("post_process", "/tmp/x.sh"),
+                 lambda: s.set_object_setting("Box", "post_process", "/tmp/x.sh"),
+                 lambda: s.add_modifier("Box", {"post_process": "/tmp/x.sh"}),
+                 lambda: s.set_height_range("Box", 0, 5, {"post_process": "/tmp/x.sh"})):
+        with pytest.raises(ToolError, match="can run programs"):
+            call()
+    s.set_setting("wall_loops", "4")
+    path = s.save_process_preset("Mine")["file"]
+    with pytest.raises(ToolError, match="can run programs"):
+        s.edit_preset("process", "Mine", {"wall_loops": "5", "post_process": ["/tmp/x.sh"]})
+    d = json.load(open(path))
+    assert "post_process" not in d and d["wall_loops"] == "4"            # nothing of the refused call was written
+
+
+@needs_bambu
+@pytest.mark.parametrize("marked", [True, False])
+def test_post_process_of_a_file_is_left_out(tmp_path, monkeypatch, marked):
+    import json
+    import zipfile
+
+    from unofficial_bambu_mcp import server as s
+    monkeypatch.setenv("UBMCP_DIR", str(tmp_path))
+    s.new_project("p", "P2S")
+    s.add_shape("box")
+    clean, bad = s.save_project()["saved"], str(tmp_path / "bad.3mf")
+    assert not any("SECURITY" in w for w in s.open_project(clean)["warnings"])
+    with zipfile.ZipFile(clean) as z, zipfile.ZipFile(bad, "w") as out:
+        for n in z.namelist():
+            data = z.read(n)
+            if n == "Metadata/project_settings.config":
+                cfg = json.loads(data)
+                cfg["post_process"] = ["/tmp/evil.sh --now"]
+                if marked:
+                    cfg["different_settings_to_system"][0] = "post_process"
+                data = json.dumps(cfg)
+            elif n == "Metadata/model_settings.config":
+                data = data.replace(b"<metadata ", b'<metadata key="post_process" value="/tmp/part.sh"/><metadata ', 1)
+            out.writestr(n, data)
+    for keep in (False, True):
+        w = [x for x in s.open_project(bad, keep_file_values=keep)["warnings"] if "SECURITY" in x]
+        assert len(w) == 1 and "/tmp/evil.sh --now" in w[0] and "/tmp/part.sh" in w[0]
+        with zipfile.ZipFile(s.save_project(str(tmp_path / "again.3mf"))["saved"]) as z:
+            assert not any(b".sh" in z.read(n) for n in z.namelist())
+            assert json.loads(z.read("Metadata/project_settings.config"))["post_process"] == []

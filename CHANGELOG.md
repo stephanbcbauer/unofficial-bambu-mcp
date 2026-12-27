@@ -14,6 +14,10 @@ Fixed
   ("Invalid value ... ,1") or, with that slot last, sliced it with values missing. They now come from the Generic
   filament of the same material, else from Bambu's base of every filament, else follow the printer ('nil').
 
+Security
+- `post_process` (scripts Bambu Studio can run after slicing) can no longer be set by a tool, and `open_project` leaves
+  out the ones in a file, with a warning that shows them.
+
 Added
 - `UBMCP_DEFAULT_PRINTER`: the printer `new_project` uses when none is named (still the P1S without it).
 - `open_project(keep_file_values=True)`: keeps those values, filament and process ones, and saving then marks them.

@@ -1012,6 +1012,7 @@ def set_object_setting(object: str, key: str, value: str) -> dict:
     if value == "":
         o.settings.pop(key, None)
     else:
+        presets.check_writable(key)
         o.settings[key] = value
     return {"name": o.name, "settings": o.settings}
 
@@ -1195,6 +1196,7 @@ def set_setting(key: str, value: str, slot: int = 0) -> dict:
     initial_layer_speed, ironing_type, textured_plate_temp(_initial_layer) for Textured PEI,
     hot_plate_temp(_initial_layer) for the smooth/High Temp plate, nozzle_temperature(_initial_layer),
     close_fan_the_first_x_layers, print_sequence ('by object'), curr_bed_type ('Textured PEI Plate')."""
+    presets.check_writable(key)
     pr = P(True)
     cfg = pr.config()
     if key not in cfg:
@@ -2608,6 +2610,7 @@ def add_modifier(object: str, settings: dict[str, str] | None = None, kind: str 
     if kind == "modifier" and not settings:
         raise ValueError("a modifier needs settings, e.g. {'sparse_infill_density': '100%'}")
     for k in settings:
+        presets.check_writable(k)
         if pr.key_kind(k) not in ("process", None):
             raise ValueError(f"'{k}' is a {pr.key_kind(k)} setting and cannot change inside a modifier")
     lo, hi = o.bbox()
@@ -2741,6 +2744,7 @@ def remove_brim_ears(object: str) -> dict:
 
 
 def _range_value(pr, key, v):
+    presets.check_writable(key)
     if key == "extruder":
         f = int(v)
         if not 0 <= f <= len(pr.filaments):

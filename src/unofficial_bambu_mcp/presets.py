@@ -40,6 +40,10 @@ PROJECT_KEYS = frozenset({
     "other_layers_print_sequence", "other_layers_print_sequence_nums", "start_end_points", "extruder_ams_count",
     "extruder_nozzle_stats", "nozzle_volume_type", "has_filament_switcher", "has_scarf_joint_seam"})
 
+# Settings that hold programs for the slicer to run on this computer. No tool writes them and they are not taken
+# from an opened file; the ones in the user's own presets are left as they are.
+RUNS_PROGRAMS = frozenset({"post_process"})
+
 # short names for the printers with their 0.4 nozzle (any full machine preset name works too)
 PRINTER_ALIASES = {
     "X1C": "Bambu Lab X1 Carbon 0.4 nozzle", "X1": "Bambu Lab X1 0.4 nozzle", "X1E": "Bambu Lab X1E 0.4 nozzle",
@@ -212,6 +216,13 @@ def kind_of(key):
         if key in pk[kind] and key not in META:
             return kind
     return "process" if key in _template() else None
+
+
+def check_writable(key):
+    """Refuse a setting that can run programs on this computer."""
+    if key in RUNS_PROGRAMS:
+        raise PresetError(f"'{key}' can run programs on this computer, so it cannot be set from here: the user can set "
+                          "it in Bambu Studio (process settings > Others > Post-processing scripts)")
 
 
 def default_printer():

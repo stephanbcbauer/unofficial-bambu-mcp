@@ -435,6 +435,20 @@ def _unmarked_values(proj, cfg, remapped, with_process):
     return found
 
 
+def _drop_programs(warnings, *settings):
+    """Take the settings that can run programs on this computer out of the file's settings (dicts, changed in place),
+    with a warning that shows them."""
+    found = []
+    for d in settings:
+        for k in sorted(presets.RUNS_PROGRAMS & set(d)):
+            v = d.pop(k)
+            found += [f"{k}: {x}" for x in (v if isinstance(v, list) else [v]) if str(x or "").strip()]
+    if found:
+        listed = "; ".join(x if len(x) <= 200 else x[:200] + "..." for x in dict.fromkeys(found))
+        warnings.append("SECURITY: the file holds scripts that Bambu Studio can run on this computer when it slices. They "
+                        f"were not carried over; the original file still has them, so tell the user: {listed}")
+
+
 def _brief(v):
     v = ",".join(map(str, v)) if isinstance(v, list) else v
     return v if isinstance(v, str) and len(v) <= 24 and "\n" not in v else "..."
@@ -506,6 +520,12 @@ def read(path, keep_file_values=False):
         file_profiles = _read_profiles(z.read(PROFILE_FILE).decode()) if PROFILE_FILE in names else {}
         if any(n.startswith("Metadata/plate_") and n.endswith(".gcode") for n in names):
             warnings.append("the file contains sliced G-code: it will be re-sliced after changes")
+    # objects and parts (metadata key/value), height ranges and the project itself
+    marks = [m for m in ms.iter("metadata") if m.get("key") in presets.RUNS_PROGRAMS] if ms is not None else []
+    held = [{m.get("key"): m.get("value")} for m in marks]
+    for m in marks:
+        m.set("key", "")                 # _meta skips it
+    _drop_programs(warnings, cfg, *held, *(r["settings"] for rs in file_ranges.values() for r in rs))
 
     machine = cfg.get("printer_settings_id") or "Bambu Lab X1 Carbon 0.4 nozzle"
     file_machine = machine

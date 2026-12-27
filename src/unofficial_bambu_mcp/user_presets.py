@@ -381,6 +381,8 @@ def edit(kind, name, values):
         if k in fixed:
             raise PresetError(f"'{k}' describes the preset itself and cannot be edited"
                               + (": use rename_preset" if k in ("name", SETTINGS_ID[kind]) else ""))
+        if v is not None:                        # removing one is fine
+            presets.check_writable(k)
         owner = kind if k in ref else presets.kind_of(k)
         if owner is None:
             close = [x for x in ref if k.lower() in x.lower() and x not in fixed][:12]

@@ -32,6 +32,9 @@ Here is everything it touches.
 - `save_filament_preset` writes a filament preset in Bambu Studio's user folder, as Bambu Studio itself does.
   Updating an existing preset copies the old file to `~/.config/unofficial-bambu-mcp/preset-backups` first.
 - Slicing works in a temporary folder.
+- **Post-processing scripts** (`post_process`), programs Bambu Studio can run after slicing, cannot be set by any tool.
+  Those in an opened .3mf are left out of the project, with a warning that shows them. The original file still has
+  them: `open_in_bambu_studio(path)` opens it as it is.
 
 ## The network
 

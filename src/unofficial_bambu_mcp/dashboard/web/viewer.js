@@ -1,11 +1,11 @@
 // 3D view of a build plate, plain WebGL. Drag an object to move it, drag elsewhere to turn, right or shift drag to pan.
 const VS = `attribute vec3 p; attribute vec3 n; attribute float s;
-uniform mat4 m; uniform vec3 off; uniform vec3 pal[16]; uniform vec3 eye; varying vec3 c; varying vec3 nn; varying vec3 v;
-void main(){ vec3 w=p+off; gl_Position=m*vec4(w,1.0); int k=int(s+0.5); c=pal[0];
+uniform mat4 m; uniform vec3 off; uniform vec3 pal[16]; uniform vec3 eye; varying vec3 c; varying vec3 nn; varying vec3 v; varying vec3 l;
+void main(){ vec3 w=p+off; l=vec3(-0.35,-0.3,eye.z<0.0?-0.9:0.9); gl_Position=m*vec4(w,1.0); int k=int(s+0.5); c=pal[0];
  for(int i=0;i<16;i++){ if(i==k) c=pal[i]; } nn=n; v=eye-w; }`;
-const FS = `precision mediump float; varying vec3 c; varying vec3 nn; varying vec3 v; uniform vec4 tint; uniform float flat_;
+const FS = `precision mediump float; varying vec3 c; varying vec3 nn; varying vec3 v; varying vec3 l; uniform vec4 tint; uniform float flat_;
 void main(){ if(flat_>0.5){ gl_FragColor=tint; return; } vec3 n=normalize(nn); if(!gl_FrontFacing) n=-n;
- float d=0.4+0.46*max(dot(n,normalize(vec3(-0.35,-0.3,0.9))),0.0)+0.14*max(dot(n,normalize(v)),0.0);
+ float d=0.4+0.46*max(dot(n,normalize(l)),0.0)+0.14*max(dot(n,normalize(v)),0.0);
  gl_FragColor=vec4(mix(c*d,tint.rgb,tint.a),1.0); }`;
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -80,9 +80,9 @@ export class Viewer {
     for (const [k, m] of this.meshes) if (!used.has(k)) { for (const b of [m.p, m.n, m.s]) this.gl.deleteBuffer(b); this.meshes.delete(k); }
   }
 
-  home(top = false) {
+  home(from = "") {
     const [w, d] = this.bed;
-    this.target = [w / 2, d / 2, top ? 0 : 15]; this.yaw = -Math.PI / 2; this.pitch = top ? 1.5705 : 0.62;
+    this.target = [w / 2, d / 2, from ? 0 : 15]; this.yaw = -Math.PI / 2; this.pitch = { top: 1.5705, bottom: -1.5705 }[from] ?? 0.62;
     const r = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     this.dist = (Math.max(w / Math.min(r, 1.6), d * 0.9) / 2 / FOV) * 1.12; this.draw();
   }
@@ -121,7 +121,7 @@ export class Viewer {
       gl.uniform1f(this.u.flat_, 1); gl.uniform3fv(this.u.off, off); gl.uniform4f(this.u.tint, ...color, 1); gl.drawArrays(mode, 0, g.n);
     };
     if (c.eye[2] > 0) plain(this.plate, gl.TRIANGLES, col("--bed"));
-    plain(this.grid, gl.LINES, col("--grid"));
+    plain(this.grid, gl.LINES, col("--grid"), [0, 0, c.eye[2] < 0 ? 0.1 : 0]);     // from below, behind the first layer
     gl.uniform1f(this.u.flat_, 0);
     for (const o of this.objects) {
       const m = this.meshes.get(o.mesh);
@@ -148,8 +148,8 @@ export class Viewer {
   }
 
   onPlane(ray, z) {
-    if (ray.d[2] > -1e-4) return null;
-    const t = (z - ray.o[2]) / ray.d[2];
+    const t = (z - ray.o[2]) / ray.d[2];              // seen from above or from below
+    if (!(t > 0) || Math.abs(ray.d[2]) < 1e-4) return null;
     return [ray.o[0] + t * ray.d[0], ray.o[1] + t * ray.d[1]];
   }
 
@@ -207,7 +207,7 @@ export class Viewer {
         if (g.pan) {
           const c = this.camera(), k = (2 * this.dist * FOV) / cv.clientHeight;
           this.target = this.target.map((t, i) => t - (dx * c.right[i] - dy * c.up[i]) * k);
-        } else { this.yaw -= dx * 0.008; this.pitch = Math.max(-0.2, Math.min(1.5705, this.pitch + dy * 0.008)); }
+        } else { this.yaw -= dx * 0.008; this.pitch = Math.max(-1.5705, Math.min(1.5705, this.pitch + dy * 0.008)); }
       }
       this.draw();
     });

@@ -301,7 +301,7 @@ on("open", async () => {
   } catch (e) { toast(e.message); }
 });
 on("arrange", async () => { const r = await call("/api/arrange", { plate }, "Wird angeordnet …"); if (r?.result?.left_over?.length) toast("Nicht alles passt auf die Platte. Es wurde nichts verschoben."); });
-on("home", () => viewer.home()); on("top", () => viewer.home(true)); on("focus", () => { const o = viewer.objects.find((x) => x.id === viewer.selected); if (o) viewer.zoomTo(o); });
+on("home", () => viewer.home()); on("top", () => viewer.home("top")); on("bottom", () => viewer.home("bottom")); on("focus", () => { const o = viewer.objects.find((x) => x.id === viewer.selected); if (o) viewer.zoomTo(o); });
 on("tab-model", () => setMode("model")); on("tab-layers", () => setMode("layers"));
 on("layer-range", loadLayer, "input");
 for (const k of ["x", "y"]) on(`sel-${k}`, (e) => object({ id: viewer.selected, action: "move", [k]: e.target.value }), "change");

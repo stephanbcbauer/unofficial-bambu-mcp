@@ -4,7 +4,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from unofficial_bambu_mcp import camera, printer, studio
+from unofficial_bambu_mcp import camera, printer
 
 
 def credentials(monkeypatch):
@@ -26,18 +26,8 @@ def test_missing_extra(monkeypatch):
         camera.snapshot()
 
 
-def test_missing_ca(monkeypatch):
-    monkeypatch.setattr(studio, "resources_dir", lambda: None)
-    with pytest.raises(printer.PrinterError, match="printer.cer"):
-        camera._rtsps("127.0.0.1", "dummy", 1, "31Btest")
-
-
 @pytest.mark.parametrize("timeout", [True, False])
-def test_hidden_url(monkeypatch, tmp_path, timeout):
-    (tmp_path / "cert").mkdir()
-    (tmp_path / "cert/printer.cer").touch()
-    monkeypatch.setattr(studio, "resources_dir", lambda: str(tmp_path))
-
+def test_hidden_url(monkeypatch, timeout):
     def failed(command, **kwargs):
         assert "dummy" not in repr(command)
         assert kwargs["stderr"] == subprocess.DEVNULL
@@ -54,10 +44,10 @@ def test_hidden_url(monkeypatch, tmp_path, timeout):
 def test_stream_path(monkeypatch):
     from contextlib import nullcontext
 
-    monkeypatch.setattr(camera, "_verified_camera", lambda *args: nullcontext())
+    monkeypatch.setattr(camera, "_connect", lambda *args: nullcontext())
     monkeypatch.setattr(camera, "_relay", lambda *args: None)
     monkeypatch.setattr(camera, "_frame", lambda url, options, timeout: url)
-    url = camera._decode("127.0.0.1", "a@b/c", 3, "31Btest", "resources")
+    url = camera._decode("127.0.0.1", "a@b/c", 3, "31Btest")
     assert url.startswith("rtsp://bblp:a%40b%2Fc@127.0.0.1:")
     assert url.endswith("/streaming/live/1")
 

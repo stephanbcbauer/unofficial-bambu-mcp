@@ -3,7 +3,7 @@
 ## Unreleased
 
 Added
-- Optional H2C snapshots with `printer_camera` using LAN Only Liveview and the `camera` extra.
+- Optional H2C and P2S snapshots with `printer_camera` using LAN Only Liveview and the `camera` extra.
 
 Fixed
 - Thin walls (`measure_object`, `check_model`): hairline slits that rounding leaves between parts that touch, e.g. a colored inlay in

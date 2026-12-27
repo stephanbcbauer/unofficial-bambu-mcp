@@ -6,7 +6,7 @@ Here is everything it touches.
 ## Your printer
 
 - **Read only in cloud mode.** `printer_status` opens one MQTT connection over TLS (port 8883) on your local
-  network, sends a single `pushall` request and closes. `printer_camera` reads one picture (port 6000) and
+  network, sends a single `pushall` request and closes. `printer_camera` reads one picture (port 6000, or 322 on H2C and P2S) and
   `printer_files` / `download_printer_file` read the SD card over FTPS (port 990), all with the LAN access code.
 - **Changes only after a confirmation code.** `delete_printer_files` deletes files on the SD card, and, on printers in
   LAN-only + Developer Mode, `send_to_printer(via='lan')` starts a print, `skip_objects` skips objects and

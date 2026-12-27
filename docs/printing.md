@@ -65,8 +65,9 @@ The printer is found by SSDP and, if needed, by a scan of port 8883 on your netw
 These work with the printer in cloud mode too, with the same LAN access code. The camera, the listing and the download were tested on a P1S; deleting is covered by tests on a simulated SD card only.
 
 - `printer_camera`: one picture from the camera (P1 and A1 series: JPEG frames on port 6000 over TLS). The assistant
-  sees the plate: how a print is going, a part that came off, spaghetti. X1 and H2 printers stream over RTSP, which is
-  not supported yet.
+  sees the plate: how a print is going, a part that came off, spaghetti. H2C and P2S send a
+  video stream instead (RTSPS on port 322): it needs the `camera` extra and LAN Only Liveview on the printer (the P2S is
+  not tested on a real printer yet). X1 and the other H2 printers are not supported yet.
 - `printer_files`: the SD card over FTPS (port 990): timelapse videos, the files of past prints the printer keeps
   (`/cache`), and timelapse thumbnails whose video was deleted, with size, date and the total per folder.
 - `download_printer_file`: copies one of them into the projects folder; for a timelapse it also shows the last frame,

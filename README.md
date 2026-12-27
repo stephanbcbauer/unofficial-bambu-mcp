@@ -189,12 +189,10 @@ flattened the way the app does. Details in [docs/how-it-works.md](docs/how-it-wo
 
 - Two-nozzle printers (H2D, H2C, X2D): filaments go to a nozzle automatically, as in Bambu Studio's default;
   choosing the nozzle of each filament by hand is not there yet.
-- P1 and A1 snapshots work with the default install. For H2C (31B serial prefix), install
-  `unofficial-bambu-mcp[camera]` to include PyAV, enable **LAN Only Liveview** on the printer
-  and restart the MCP server. General LAN Only and Developer Mode can stay off.
-  The server needs Studio's `cert/printer.cer` under its resources directory
-  (override with `BAMBU_STUDIO_RESOURCES`). Tested on Windows with a physical H2C.
-  Other RTSP models are untested.
+- P1 and A1 snapshots work with the default install. For H2C and P2S, install `unofficial-bambu-mcp[camera]` to
+  include PyAV, enable **LAN Only Liveview** on the printer and restart the MCP server. General LAN Only and Developer
+  Mode can stay off on the H2C (tested on Windows with a physical H2C). The P2S is not tested on a real printer yet.
+  Other RTSP models are not supported.
 - First-layer tests do not keep painted colors.
 - Bambu Studio re-slices a project when it opens it; to see a plate sliced and ready to print in the app, use
   `send_to_printer`.

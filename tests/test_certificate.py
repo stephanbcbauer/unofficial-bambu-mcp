@@ -13,7 +13,7 @@ x509 = pytest.importorskip("cryptography.x509")
 from cryptography.hazmat.primitives import hashes, serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
 
-SERIAL, CODE = "22E00TEST000001", "secret-code"
+SERIAL, CODE = "01P00TEST000001", "secret-code"
 
 
 def _cert(folder, name, issuer=None):
@@ -138,7 +138,7 @@ def test_new_certificate_signed_by_bambu(net, tmp_path):
     net(_cert(tmp_path, SERIAL)[2])
     _connect()
     first = _known()
-    net(_cert(tmp_path, "22E00TEST000002", ca)[2])      # signed, but for another printer
+    net(_cert(tmp_path, "01P00TEST000002", ca)[2])      # signed, but for another printer
     with pytest.raises(printer.PrinterError):
         _connect()
     assert _known() == first

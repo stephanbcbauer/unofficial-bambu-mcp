@@ -1,10 +1,9 @@
 """One picture from the printer's camera. P1 and A1 printers send JPEG frames on port 6000 (TLS, then a login
 packet with the LAN access code; each frame comes after a 16-byte header with its size). It works with the printer
-in cloud mode and only reads. H2C uses RTSPS over TCP."""
+in cloud mode and only reads. H2C and P2S send a video stream instead (RTSPS on port 322), with LAN Only Liveview on."""
 import importlib.util
 import ipaddress
 import json
-import os
 import select
 import socket
 import struct
@@ -12,10 +11,12 @@ import subprocess
 import sys
 import threading
 from io import BytesIO
-from pathlib import Path
 from urllib.parse import quote
 
-from . import printer, studio
+from . import printer
+
+RTSPS_MODELS = {"31B": "H2C", "22E": "P2S"}           # by the start of the serial number
+RTSPS_PORT = 322
 
 
 def _read(sock, n):
@@ -43,34 +44,12 @@ def login_packet(code):
     return struct.pack("<IIII", 0x40, 0x3000, 0, 0) + b"bblp".ljust(32, b"\0") + code.encode().ljust(32, b"\0")
 
 
-def _verified_camera(ip, serial, timeout, ca):
-    # The H2C sends the intermediate only on MQTT. Authenticate that endpoint
-    # against Studio's roots, then pin its exact device certificate for video.
-    ctx = ssl.create_default_context(cafile=str(ca))
-    with socket.create_connection((ip, 8883), timeout) as raw:
-        with ctx.wrap_socket(raw, server_hostname=serial) as mqtt:
-            leaf = mqtt.getpeercert(binary_form=True)
-    pin = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    pin.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(leaf))
-    pin.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-    raw = socket.create_connection((ip, 322), timeout)
-    try:
-        video = pin.wrap_socket(raw, server_hostname=serial)
-        if video.getpeercert(binary_form=True) != leaf:
-            video.close()
-            raise ssl.SSLError("printer certificate mismatch")
-        return video
-    except Exception:
-        raw.close()
-        raise
-
-
 def _relay(listener, video, timeout):
     # FFmpeg cannot reliably pass verifyhost through RTSP. Only the local
     # decoder sees plaintext, over a single ephemeral loopback connection.
     try:
         here = f"rtsp://127.0.0.1:{listener.getsockname()[1]}".encode()
-        there = f"rtsps://{video.getpeername()[0]}:322".encode()
+        there = f"rtsps://{video.getpeername()[0]}:{RTSPS_PORT}".encode()
         with listener.accept()[0] as local:
             listener.close()
             local.settimeout(timeout)
@@ -101,9 +80,17 @@ def _relay(listener, video, timeout):
         return
 
 
-def _decode(ip, code, timeout, serial, resources):
-    ca = Path(resources) / "cert/printer.cer"
-    with _verified_camera(ip, serial, timeout, ca) as video, socket.socket() as listener:
+def _connect(ip, serial, timeout):
+    try:
+        raw = socket.create_connection((ip, RTSPS_PORT), timeout)
+    except OSError as e:
+        raise printer.PrinterError(f"the camera does not answer on port {RTSPS_PORT} ({e}): is LAN Only Liveview "
+                                   "turned on at the printer?") from e
+    return printer.secure(raw, serial, timeout)
+
+
+def _decode(ip, code, timeout, serial):
+    with _connect(ip, serial, timeout) as video, socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
         listener.settimeout(timeout)
@@ -125,41 +112,38 @@ def _frame(url, options, timeout):
 
 
 def _rtsps(ip, code, timeout, serial):
-    resources = studio.resources_dir()
-    if not resources or not (Path(resources) / "cert/printer.cer").is_file():
-        raise printer.PrinterError("cannot find cert/printer.cer; set BAMBU_STUDIO_RESOURCES to Studio's resources folder")
     # Keep the URL out of argv, MCP errors and FFmpeg logs. Bound even stalled native reads.
     host = ipaddress.ip_address(ip)
     if not host.is_private or host.version != 4 or host.is_unspecified:
         raise printer.PrinterError("expected the local IPv4 address of the printer")
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", __name__], input=json.dumps([str(host), code, timeout, serial, resources]).encode(),
+            [sys.executable, "-m", __name__], input=json.dumps([str(host), code, timeout, serial]).encode(),
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout + 2,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.TimeoutExpired:
         raise printer.PrinterError("camera timed out waiting for a frame; check LAN Only Liveview") from None
+    if proc.returncode == 2:                          # a PrinterError: its text never holds the access code
+        raise printer.PrinterError(proc.stdout.decode(errors="replace"))
     if proc.returncode or not proc.stdout.startswith(b"\xff\xd8"):
-        raise printer.PrinterError("no RTSPS frame; check LAN Only Liveview, the TLS certificate and LAN access code")
+        raise printer.PrinterError("no RTSPS frame; check LAN Only Liveview and the LAN access code")
     return proc.stdout
 
 
 def snapshot(serial=None, timeout=10.0):
     """JPEG bytes of what the camera sees now."""
     s, code = printer.credentials(serial)
-    if s.startswith("31B"):
+    model = RTSPS_MODELS.get(s[:3])
+    if model:
         if importlib.util.find_spec("av") is None:
-            raise printer.PrinterError("H2C snapshots require PyAV: install unofficial-bambu-mcp[camera]")
-        ip = os.getenv("BAMBU_PRINTER_IP") or printer._cache().get(s) or printer.discover().get(s, {}).get("ip")
-        if not ip:
-            raise printer.PrinterError("camera address unavailable; set BAMBU_PRINTER_IP to the printer's LAN address")
-        return _rtsps(ip, code, timeout, s)
+            raise printer.PrinterError(f"{model} snapshots require PyAV: install unofficial-bambu-mcp[camera]")
+        return _rtsps(printer.address(s), code, timeout, s)
     ip = printer.address(s)
     try:
         raw = socket.create_connection((ip, 6000), timeout=timeout)
     except ConnectionRefusedError as e:
-        raise printer.PrinterError("no JPEG camera on port 6000 (RTSPS supported for H2C only)") from e
+        raise printer.PrinterError("no JPEG camera on port 6000 (RTSPS supported for H2C and P2S only)") from e
     except OSError as e:
         raise printer.PrinterError(f"cannot reach the printer's camera: {e}") from e
     with printer.secure(raw, s, timeout, hostname=ip) as sock:
@@ -174,5 +158,8 @@ def snapshot(serial=None, timeout=10.0):
 if __name__ == "__main__":
     try:
         sys.stdout.buffer.write(_decode(*json.load(sys.stdin)))
+    except printer.PrinterError as e:
+        sys.stdout.write(str(e))
+        sys.exit(2)
     except Exception:
         sys.exit(1)

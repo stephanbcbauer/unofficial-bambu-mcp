@@ -15,6 +15,7 @@ Fixed
   filament of the same material, else from Bambu's base of every filament, else follow the printer ('nil').
 
 Added
+- `UBMCP_DEFAULT_PRINTER`: the printer `new_project` uses when none is named (still the P1S without it).
 - `open_project(keep_file_values=True)`: keeps those values, filament and process ones, and saving then marks them.
 - `filament_inventory`: every spool in the Filament Manager of the user's Bambu Lab account (Bambu Studio 2.9 and
   Bambu Handy keep it in the cloud only), with brand, material, color, the color's name and product code for Bambu

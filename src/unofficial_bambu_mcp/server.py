@@ -274,13 +274,14 @@ def filament_inventory(language: str = "en") -> dict:
 
 # ---------------------------------------------------------------- project
 @tool()
-def new_project(name: str, printer: str = "P1S", process: str = "", filaments: list[dict] | None = None) -> dict:
+def new_project(name: str, printer: str = "", process: str = "", filaments: list[dict] | None = None) -> dict:
     """Start an empty project. filaments: AMS slots in order, e.g.
     [{"preset": "Bambu PLA Basic", "color": "#000000"}, {"preset": "eSUN PLA+", "color": "#FFFFFF"}].
+    Without printer, the user's default one is used (UBMCP_DEFAULT_PRINTER, else P1S).
     A filament name without '@...' is matched to the printer automatically. The build plate type is the one
     picked in Bambu Studio for this printer (change it with set_setting('curr_bed_type', ...))."""
     fils = [(f.get("preset") or "Bambu PLA Basic", _color(f.get("color"))) for f in (filaments or [])] or None
-    S.project = Project(name, printer, process or None, fils)
+    S.project = Project(name, printer or presets.default_printer(), process or None, fils)
     _use_preferred_bed(S.project)
     S.saved = S.sliced = None
     S.sliced_plates = {}

@@ -24,6 +24,11 @@
           "isRequired": false
         },
         {
+          "name": "UBMCP_DEFAULT_PRINTER",
+          "description": "Printer of a new project when none is named, e.g. P2S (default P1S)",
+          "isRequired": false
+        },
+        {
           "name": "BAMBU_STUDIO_EXE",
           "description": "Path of the Bambu Studio executable, if it is not found automatically",
           "isRequired": false

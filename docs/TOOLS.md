@@ -62,13 +62,14 @@ Needs cloud_login once.
 
 Start an empty project. filaments: AMS slots in order, e.g.
 [{"preset": "Bambu PLA Basic", "color": "#000000"}, {"preset": "eSUN PLA+", "color": "#FFFFFF"}].
+Without printer, the user's default one is used (UBMCP_DEFAULT_PRINTER, else P1S).
 A filament name without '@...' is matched to the printer automatically. The build plate type is the one
 picked in Bambu Studio for this printer (change it with set_setting('curr_bed_type', ...)).
 
 | Parameter | Type | Default |
 |---|---|---|
 | `name` | string | required |
-| `printer` | string | `'P1S'` |
+| `printer` | string | `''` |
 | `process` | string | `''` |
 | `filaments` | array / null | `None` |
 

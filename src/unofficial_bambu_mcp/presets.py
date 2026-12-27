@@ -214,6 +214,17 @@ def kind_of(key):
     return "process" if key in _template() else None
 
 
+def default_printer():
+    """The printer of a new project when none is named: UBMCP_DEFAULT_PRINTER (alias or machine preset name), else P1S."""
+    name = os.environ.get("UBMCP_DEFAULT_PRINTER", "").strip()
+    if not name:
+        return "P1S"
+    try:
+        return machine_name(name)
+    except PresetError as e:
+        raise PresetError(f"UBMCP_DEFAULT_PRINTER: {e}") from None
+
+
 def machine_name(printer):
     """Accept an alias (P1S, A1M...) or a full machine preset name."""
     if not printer:

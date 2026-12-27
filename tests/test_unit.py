@@ -1708,3 +1708,20 @@ def test_lan_print_asks_before_starting(tmp_path, monkeypatch):
     with pytest.raises(ToolError, match="printing"):
         s.send_to_printer(1, via="lan")
 
+
+
+@needs_bambu
+def test_default_printer(tmp_path, monkeypatch):
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from unofficial_bambu_mcp import server as s
+    monkeypatch.setenv("UBMCP_DIR", str(tmp_path))
+    monkeypatch.delenv("UBMCP_DEFAULT_PRINTER", raising=False)
+    assert s.new_project("a")["printer"] == "Bambu Lab P1S 0.4 nozzle"
+    for name in ("P2S", "p2s", "Bambu Lab P2S 0.4 nozzle"):
+        monkeypatch.setenv("UBMCP_DEFAULT_PRINTER", name)
+        assert s.new_project("b")["printer"] == "Bambu Lab P2S 0.4 nozzle"
+    assert s.new_project("c", printer="A1M")["printer"] == "Bambu Lab A1 mini 0.4 nozzle"      # a named one wins
+    monkeypatch.setenv("UBMCP_DEFAULT_PRINTER", "P9Z")
+    with pytest.raises(ToolError, match="UBMCP_DEFAULT_PRINTER.*P9Z.*P2S"):
+        s.new_project("d")

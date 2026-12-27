@@ -1502,12 +1502,18 @@ def check_model(path: str, printer: str = "", filament: str = "", process: str =
                 _add_costs(pr, stats)
                 res["slicing"] = {k: stats[0][k] for k in ("minutes", "grams", "cost", "layers", "warnings") if k in stats[0]}
                 risks += [f"slicer: {x}" for x in stats[0].get("warnings", [])]
+    picture = None
+    if pr:
+        try:
+            picture = Image(data=preview.render_plate(pr, 0, "iso", zoom=True), format="png")
+        except Exception as e:                       # the results of the checks are worth more than the picture
+            notes.append(f"no picture: it could not be drawn ({e})")
     res.update(problems=problems, risks=risks)
     if notes:
         res["notes"] = notes
     res["verdict"] = ("fix the problems first" if problems else "printable, but look at the risks" if risks else
                       "no problems found" + ("" if isinstance(res["slicing"], dict) else " (not sliced)"))
-    return [res, Image(data=preview.render_plate(pr, 0, "iso", zoom=True), format="png")] if pr else [res]
+    return [res, picture] if picture else [res]
 
 
 @tool()

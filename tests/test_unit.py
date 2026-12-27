@@ -1900,3 +1900,15 @@ def test_check_model_without_bambu_studio(tmp_path, monkeypatch):
     out = s.check_model(_stl(tmp_path / "good.stl", geometry.box(20, 20, 20)))
     assert len(out) == 1 and out[0]["mesh"]["manifold"] and "none thinner" in out[0]["thin_walls"]
     assert "profiles" in out[0]["notes"][0] and out[0]["problems"] == []
+
+
+@needs_bambu
+def test_check_model_answers_without_a_picture(tmp_path, monkeypatch):
+    """A preview that cannot be drawn must not lose the results of the checks."""
+    from unofficial_bambu_mcp import server as s
+
+    def broken(*a, **k):
+        raise IndexError("boolean index did not match")
+    monkeypatch.setattr(preview, "render_plate", broken)
+    out = s.check_model(_stl(tmp_path / "good.stl", geometry.box(20, 20, 20)), slice=False)
+    assert len(out) == 1 and out[0]["fits"] and any("no picture" in n for n in out[0]["notes"])

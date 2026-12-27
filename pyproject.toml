@@ -37,6 +37,7 @@ Changelog = "https://github.com/danielefinocchiaro/unofficial-bambu-mcp/blob/mai
 
 [project.scripts]
 unofficial-bambu-mcp = "unofficial_bambu_mcp.server:main"
+unofficial-bambu-dashboard = "unofficial_bambu_mcp.dashboard:main"
 
 [build-system]
 requires = ["hatchling"]

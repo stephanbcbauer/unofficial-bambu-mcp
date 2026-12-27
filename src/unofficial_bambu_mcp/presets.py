@@ -346,15 +346,18 @@ def search(kind, query="", printer=None, limit=40):
         d = raw(kind, n)
         if src == "system" and str(d.get("instantiation", "true")) != "true":
             continue
-        if machine and kind != "machine":
+        try:
             fl = flat(kind, n)
+        except PresetError:         # its parent is missing: Bambu Studio 2.9 ships a few ('... For PA/PET @base')
+            continue
+        if machine and kind != "machine":
             if kind == "filament" and src != "user" and not _compatible(fl, machine):
                 continue
             if kind == "process":
                 cp = fl.get("compatible_printers") or []
                 if cp and machine not in cp:
                     continue
-        out.append({"name": n, "source": src, "vendor": (flat(kind, n).get("filament_vendor") or [None])[0]
+        out.append({"name": n, "source": src, "vendor": (fl.get("filament_vendor") or [None])[0]
                     if kind == "filament" else None})
         if len(out) >= limit:
             break

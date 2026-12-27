@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Druck vorbereiten</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <input id="name" class="name" aria-label="Projektname" maxlength="80" spellcheck="false">
+  <span id="dirty" class="muted"></span>
+  <span class="grow"></span>
+  <button id="undo">Rückgängig</button>
+  <button id="new">Neu</button>
+  <button id="open">Öffnen …</button>
+  <button id="save">Speichern</button>
+</header>
+
+<main>
+  <aside class="left">
+    <section>
+      <h2>Modelle</h2>
+      <button id="add" class="wide">Modell hinzufügen …</button>
+      <ul id="objects" class="list"></ul>
+    </section>
+    <section id="selection" hidden>
+      <h2 id="sel-name"></h2>
+      <p id="sel-size" class="muted num"></p>
+      <div class="pair">
+        <label>X (mm)<input id="sel-x" type="number" step="1"></label>
+        <label>Y (mm)<input id="sel-y" type="number" step="1"></label>
+      </div>
+      <div class="pair">
+        <label>Größe (%)<input id="sel-scale" type="number" min="1" step="5" value="100"></label>
+        <label>Filament<select id="sel-filament"></select></label>
+      </div>
+      <p class="label">Um 90° drehen</p>
+      <div class="row"><button data-rot="x">X</button><button data-rot="y">Y</button><button data-rot="z">Z</button></div>
+      <div class="row"><button id="orient" title="Lage mit den wenigsten Stützen">Ausrichten</button><button id="duplicate">Duplizieren</button></div>
+      <div class="row"><button id="delete" class="danger">Entfernen</button></div>
+    </section>
+    <section>
+      <h2>Filamente</h2>
+      <div id="filaments"></div>
+      <button id="add-filament" class="wide">Filament hinzufügen</button>
+    </section>
+    <section>
+      <h2>Drucker</h2>
+      <div id="printer"></div>
+    </section>
+  </aside>
+
+  <div class="stage" id="stage">
+    <div class="bar">
+      <div class="tabs" id="plates" role="group" aria-label="Platten"></div>
+      <span class="grow"></span>
+      <div class="tabs" role="group" aria-label="Ansicht">
+        <button id="tab-model" aria-pressed="true">Modell</button>
+        <button id="tab-layers" aria-pressed="false">Schichten</button>
+      </div>
+    </div>
+    <div class="canvas" id="model-view">
+      <canvas id="view" aria-label="3D-Ansicht der Druckplatte"></canvas>
+      <div class="float"><button id="home">Ganze Platte</button><button id="top">Von oben</button><button id="focus">Auswahl</button><button id="arrange">Anordnen</button></div>
+      <div id="empty" class="empty"><strong>Datei hierher ziehen</strong><span>STL, OBJ oder 3MF</span></div>
+    </div>
+    <div class="canvas" id="layer-view" hidden>
+      <canvas id="layer" aria-label="Schichtansicht von oben"></canvas>
+      <ul id="legend" class="legend"></ul>
+      <div class="slider"><input id="layer-range" type="range" min="1" value="1" aria-label="Schicht"><output id="layer-out" class="num"></output></div>
+    </div>
+    <div id="busy" class="busy" hidden role="status"></div>
+  </div>
+
+  <aside class="right">
+   <div class="scroll">
+    <section>
+      <h2>Druckeinstellungen</h2>
+      <label>Druckprofil<select id="process"></select></label>
+      <div id="settings"></div>
+      <details>
+        <summary>Alle Einstellungen durchsuchen</summary>
+        <input id="find" type="search" placeholder="z. B. speed, ironing, fan" aria-label="Einstellung suchen">
+        <div id="found"></div>
+      </details>
+    </section>
+    <section>
+      <h2>Prüfen</h2>
+      <button id="check" class="wide">Modelle prüfen</button>
+      <ul id="checks" class="checks"></ul>
+    </section>
+   </div>
+    <section class="result">
+      <h2>Slicen</h2>
+      <button id="slice" class="primary wide">Slicen</button>
+      <div id="sliced"></div>
+      <div id="handoff" hidden>
+        <button id="to-studio" class="primary wide">In Bambu Studio zum Drucken öffnen</button>
+        <button id="to-file" class="wide">Nur Druckdatei speichern</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="projects"><form method="dialog"><h2>Projekt öffnen</h2><ul id="project-list" class="list"></ul>
+  <p id="project-folder" class="muted"></p>
+  <div class="row"><button type="button" id="open-file">Andere 3MF-Datei …</button><button>Schließen</button></div></form></dialog>
+<dialog id="ask"><form method="dialog"><p id="ask-text"></p><div class="row" id="ask-buttons"></div></form></dialog>
+<div id="toast" role="alert" hidden></div>
+<input id="file" type="file" hidden>
+</body>
+</html>

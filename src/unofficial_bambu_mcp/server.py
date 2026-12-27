@@ -351,8 +351,8 @@ def set_filament(slot: int, preset: str = "", color: str = "") -> dict:
     pr = P(True)
     if slot < 1 or slot > len(pr.filaments) + 1:
         raise ValueError(f"slot must be 1..{len(pr.filaments) + 1}")
-    cur = pr.filaments[slot - 1] if slot <= len(pr.filaments) else ("Bambu PLA Basic", "#FFFFFF")
-    name = presets.filament_for(preset, pr.machine) if preset else cur[0]
+    cur = pr.filaments[slot - 1] if slot <= len(pr.filaments) else (None, "#FFFFFF")
+    name = cur[0] if cur[0] and not preset else presets.filament_for(preset or "Bambu PLA Basic", pr.machine)
     entry = (name, _color(color) if color else cur[1])
     if slot <= len(pr.filaments):
         pr.filaments[slot - 1] = entry

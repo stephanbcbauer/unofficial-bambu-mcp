@@ -161,6 +161,15 @@ Then ask: *"What version of Bambu Studio do I have, and which printers can you u
 | `BAMBU_PRINTER_SERIAL`, `BAMBU_PRINTER_ACCESS_CODE`, `BAMBU_PRINTER_IP` | from Bambu Studio | Printer for `printer_status`, if you do not want it read from Bambu Studio |
 | `BAMBU_CLOUD_TOKEN`, `BAMBU_CLOUD_REGION` | from `cloud_login` | Bambu Lab account token for `filament_inventory`, and its region (`global` or `china`) |
 
+## Dashboard
+
+`uv run unofficial-bambu-dashboard` (from a clone) opens a local web page, in German, to prepare a print by hand: add
+STL, OBJ or 3MF files, move, turn, scale and arrange them in 3D, choose profile, filaments and settings, check the
+models, slice, look through the layers, and open the plate in Bambu Studio, where you press Print. It uses the same
+code as the MCP server and the installed Bambu Studio for slicing, has its own open project, and always runs in
+prepare-only mode: it cannot start a print. The printer status on the page is **made-up data** unless you start it with
+`--live-status`, which reads the real printer (read only). Options: `--port`, `--printer`, `--no-browser`.
+
 ## How it works
 
 Bambu Studio has no plugin or scripting API. This server works on the **project file** (.3mf, the format Bambu

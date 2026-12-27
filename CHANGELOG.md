@@ -3,6 +3,9 @@
 ## Unreleased
 
 Fixed
+- `search_presets` for every filament of a printer no longer fails on Bambu Studio presets whose parent is missing
+  (`Bambu Support For PA PET`...): they are left out.
+- `set_filament` with a new slot and no preset adds the Bambu PLA Basic of the project's printer, instead of failing.
 - A filament setting changed before a slot was added (`set_filament` with a new slot, `use_ams_filaments`) now
   gets a value for the new slot, its preset's, so `set_setting(slot=3)` works and the saved file has one value
   per filament; it loses the value of a slot that goes.
@@ -19,6 +22,7 @@ Security
   out the ones in a file, with a warning that shows them.
 
 Added
+- `unofficial-bambu-dashboard`: a local web page to prepare prints by hand on the same code, always prepare-only.
 - `check_model`: every check of a model file in one step, without touching the open project: mesh, fit, thin walls,
   print risks, time, grams, cost and slicer warnings, with a picture. For improving a generated model in rounds.
 - `UBMCP_MODE=prepare`: a server that only prepares prints, without the tools that act on the printer (LAN print, skip

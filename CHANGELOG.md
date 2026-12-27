@@ -19,6 +19,8 @@ Security
   out the ones in a file, with a warning that shows them.
 
 Added
+- `check_model`: every check of a model file in one step, without touching the open project: mesh, fit, thin walls,
+  print risks, time, grams, cost and slicer warnings, with a picture. For improving a generated model in rounds.
 - `UBMCP_MODE=prepare`: a server that only prepares prints, without the tools that act on the printer (LAN print, skip
   objects, AMS load and unload, delete files).
 - `UBMCP_DEFAULT_PRINTER`: the printer `new_project` uses when none is named (still the P1S without it).
